@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radio de Alcance</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink: #0e1a26;
+    --ink-2: #142333;
+    --ink-3: #1c3044;
+    --paper: #f2ece0;
+    --paper-dim: #b9c2cc;
+    --amber: #ffb020;
+    --amber-dim: #7a5a1f;
+    --teal: #4fd6c4;
+    --line: #2a3d52;
+    --danger: #ff6b6b;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ height:100%; margin:0; }
+  body{
+    background: var(--ink);
+    color: var(--paper);
+    font-family: 'Space Grotesk', sans-serif;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  header{
+    display:flex;
+    align-items:baseline;
+    gap:12px;
+    padding:16px 20px;
+    border-bottom:1px solid var(--line);
+    background: linear-gradient(180deg, var(--ink-2), var(--ink));
+    flex-shrink:0;
+  }
+  header .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color: var(--amber);
+    border:1px solid var(--amber-dim);
+    padding:3px 8px;
+    border-radius:3px;
+  }
+  header h1{
+    font-size:18px;
+    font-weight:600;
+    margin:0;
+    letter-spacing:0.01em;
+  }
+  main{
+    flex:1;
+    display:flex;
+    min-height:0;
+  }
+  #panel{
+    width:340px;
+    flex-shrink:0;
+    background: var(--ink-2);
+    border-right:1px solid var(--line);
+    padding:20px;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+  }
+  .field label{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color: var(--paper-dim);
+    margin-bottom:6px;
+  }
+  .field input{
+    width:100%;
+    background: var(--ink);
+    border:1px solid var(--line);
+    color: var(--paper);
+    padding:10px 12px;
+    border-radius:4px;
+    font-family:'Space Grotesk', sans-serif;
+    font-size:14px;
+  }
+  .field input:focus{
+    outline:none;
+    border-color: var(--amber);
+  }
+  .field small{
+    display:block;
+    margin-top:6px;
+    color: var(--paper-dim);
+    font-size:11px;
+    line-height:1.5;
+  }
+  .field small a{ color: var(--teal); }
+  button#go{
+    background: var(--amber);
+    color: var(--ink);
+    border:none;
+    padding:12px 16px;
+    border-radius:4px;
+    font-weight:600;
+    font-size:14px;
+    cursor:pointer;
+    font-family:'Space Grotesk', sans-serif;
+    letter-spacing:0.02em;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  button#go:hover{ background:#ffc350; }
+  button#go:active{ transform: scale(0.98); }
+  button#go:disabled{ background: var(--line); color: var(--paper-dim); cursor:not-allowed; }
+
+  #status{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    line-height:1.6;
+    color: var(--paper-dim);
+    border-top:1px solid var(--line);
+    padding-top:14px;
+    min-height:40px;
+  }
+  #status.err{ color: var(--danger); }
+  #status.ok{ color: var(--teal); }
+
+  .radar{
+    width:14px; height:14px;
+    border:2px solid var(--amber-dim);
+    border-top-color: var(--amber);
+    border-radius:50%;
+    display:inline-block;
+    animation: spin 0.8s linear infinite;
+    vertical-align:middle;
+    margin-right:6px;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  #map{ flex:1; background:#0a141d; }
+
+  .leaflet-control-attribution{
+    background: rgba(14,26,38,0.8) !important;
+    color: var(--paper-dim) !important;
+  }
+  .leaflet-control-attribution a{ color: var(--teal) !important; }
+
+  ::placeholder{ color: #55627a; }
+
+  @media (max-width: 720px){
+    main{ flex-direction:column; }
+    #panel{ width:100%; border-right:none; border-bottom:1px solid var(--line); max-height:52vh; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="eyebrow">Km máximos</span>
+  <h1>Radio de alcance en auto</h1>
+</header>
+
+<main>
+  <div id="panel">
+    <div class="field">
+      <label for="direccion">Dirección de partida</label>
+      <input id="direccion" type="text" placeholder="Ej: Av. Corrientes 1000, CABA" />
+    </div>
+
+    <div class="field">
+      <label for="km">Distancia máxima (km)</label>
+      <input id="km" type="number" min="1" max="600" step="1" value="20" />
+    </div>
+
+    <button id="go">Calcular área</button>
+
+    <div id="status">Ingresá una dirección y una distancia, y tocá "Calcular área".</div>
+  </div>
+
+  <div id="map"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+  const map = L.map('map', { zoomControl: true }).setView([-34.6037, -58.3816], 12);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    subdomains: 'abcd',
+    maxZoom: 19
+  }).addTo(map);
+
+  let marker = null;
+  let polygonLayer = null;
+
+  const ORS_API_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImU1ZmYwMTVlOTNlNzQxYTc5MmQyZDllNDhiZDc1ZmQxIiwiaCI6Im11cm11cjY0In0=';
+
+  const els = {
+    direccion: document.getElementById('direccion'),
+    km: document.getElementById('km'),
+    go: document.getElementById('go'),
+    status: document.getElementById('status'),
+  };
+
+  function setStatus(html, cls){
+    els.status.innerHTML = html;
+    els.status.className = cls || '';
+  }
+
+  async function geocode(direccion){
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ar&q=${encodeURIComponent(direccion)}`;
+    const resp = await fetch(url);
+    if(!resp.ok) throw new Error('Nominatim no respondió correctamente.');
+    const data = await resp.json();
+    if(!data || data.length === 0) throw new Error('No encontré esa dirección. Probá con más detalle (calle, número, ciudad).');
+    return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), label: data[0].display_name };
+  }
+
+  async function getIsochrone(lat, lon, km, apiKey){
+    const url = 'https://api.openrouteservice.org/v2/isochrones/driving-car';
+    const body = {
+      locations: [[lon, lat]],
+      range: [km * 1000],
+      range_type: 'distance',
+      smoothing: 20,
+      options: {
+        avoid_features: ['ferries']
+      }
+    };
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': apiKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+    if(resp.status === 401 || resp.status === 403){
+      throw new Error('La API key de OpenRouteService no es válida. Revisala en tu dashboard.');
+    }
+    if(resp.status === 429){
+      throw new Error('Superaste el límite gratuito de OpenRouteService por hoy (o por minuto). Esperá un poco y reintentá.');
+    }
+    if(!resp.ok){
+      const t = await resp.text();
+      const maxMatch = t.match(/maximum.*?(\d+)/i);
+      if(maxMatch){
+        const err = new Error('Radio excedido para isócrona directa, se usará estimación por muestreo.');
+        err.isRangeLimit = true;
+        throw err;
+      }
+      throw new Error('OpenRouteService devolvió un error: ' + t.slice(0, 200));
+    }
+    return resp.json();
+  }
+
+  // --- Punto destino a partir de origen, rumbo (grados) y distancia (km) ---
+  function destPoint(lat, lon, bearingDeg, distKm){
+    const R = 6371;
+    const bearing = bearingDeg * Math.PI / 180;
+    const lat1 = lat * Math.PI / 180;
+    const lon1 = lon * Math.PI / 180;
+    const dR = distKm / R;
+    const lat2 = Math.asin(Math.sin(lat1) * Math.cos(dR) + Math.cos(lat1) * Math.sin(dR) * Math.cos(bearing));
+    const lon2 = lon1 + Math.atan2(Math.sin(bearing) * Math.sin(dR) * Math.cos(lat1), Math.cos(dR) - Math.sin(lat1) * Math.sin(lat2));
+    return { lat: lat2 * 180 / Math.PI, lon: lon2 * 180 / Math.PI };
+  }
+
+  // --- Suavizado simple de polígono (Chaikin) para que el contorno no se vea en "estrella" ---
+  function chaikinSmooth(points, iterations){
+    let pts = points.slice();
+    for(let k = 0; k < iterations; k++){
+      const next = [];
+      const n = pts.length;
+      for(let i = 0; i < n; i++){
+        const p0 = pts[i];
+        const p1 = pts[(i + 1) % n];
+        next.push([ p0[0] + 0.25 * (p1[0] - p0[0]), p0[1] + 0.25 * (p1[1] - p0[1]) ]);
+        next.push([ p0[0] + 0.75 * (p1[0] - p0[0]), p0[1] + 0.75 * (p1[1] - p0[1]) ]);
+      }
+      pts = next;
+    }
+    return pts;
+  }
+
+  // --- Estimación de área alcanzable para radios grandes usando la Matrix API ---
+  // Llama a la Matrix API para un conjunto de puntos destino y devuelve el array de distancias (metros).
+  async function matrixCall(lat, lon, destPoints, apiKey){
+    const locations = [[lon, lat], ...destPoints.map(p => [p.lon, p.lat])];
+    const destinations = destPoints.map((_, i) => i + 1);
+
+    const resp = await fetch('https://api.openrouteservice.org/v2/matrix/driving-car', {
+      method: 'POST',
+      headers: {
+        'Authorization': apiKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        locations,
+        sources: [0],
+        destinations,
+        metrics: ['distance'],
+        units: 'm',
+        options: {
+          avoid_features: ['ferries']
+        }
+      })
+    });
+
+    if(resp.status === 401 || resp.status === 403){
+      throw new Error('La API key de OpenRouteService no es válida.');
+    }
+    if(!resp.ok){
+      const t = await resp.text();
+      throw new Error('Error consultando distancias (matrix): ' + t.slice(0, 200));
+    }
+    const data = await resp.json();
+    return data.distances[0];
+  }
+
+  // Tira rayos en varias direcciones desde el origen, con puntos de prueba a distintas
+  // distancias sobre cada rayo, y le pregunta a ORS la distancia real por auto a cada uno.
+  // El borde del área es, en cada dirección, el punto más lejano que sigue dentro del presupuesto de km.
+  async function getReachablePolygonBySampling(lat, lon, km, apiKey, onProgress){
+    const NUM_RAYS = 40;
+    const STEPS = 10;
+    const samples = [];
+    for(let r = 0; r < NUM_RAYS; r++){
+      const bearing = r * (360 / NUM_RAYS);
+      for(let s = 1; s <= STEPS; s++){
+        const distKm = km * (s / STEPS);
+        const pt = destPoint(lat, lon, bearing, distKm);
+        samples.push({ ray: r, distKm, lat: pt.lat, lon: pt.lon });
+      }
+    }
+
+    let distances;
+    try{
+      distances = await matrixCall(lat, lon, samples, apiKey);
+    }catch(err){
+      // El pedido conjunto falló, probablemente porque algún rayo cruza agua (sin ferry) y el
+      // motor no encuentra ruta. Reintentamos rayo por rayo: los que fallan se descartan solos.
+      if(onProgress) onProgress('Algunos puntos cruzan agua, recalculando dirección por dirección...');
+      distances = new Array(samples.length).fill(null);
+      for(let r = 0; r < NUM_RAYS; r++){
+        const rayStart = r * STEPS;
+        const raySamples = samples.slice(rayStart, rayStart + STEPS);
+        try{
+          const rayDist = await matrixCall(lat, lon, raySamples, apiKey);
+          for(let k = 0; k < STEPS; k++) distances[rayStart + k] = rayDist[k];
+        }catch(e2){
+          // Toda la dirección no tiene ruta terrestre (ej: cruza el Río de la Plata): se descarta.
+        }
+      }
+    }
+
+    const targetMeters = km * 1000;
+    const boundaryByRay = new Array(NUM_RAYS).fill(null);
+
+    for(let i = 0; i < samples.length; i++){
+      const s = samples[i];
+      const d = distances[i];
+      if(d != null && d <= targetMeters){
+        if(!boundaryByRay[s.ray] || s.distKm > boundaryByRay[s.ray].distKm){
+          boundaryByRay[s.ray] = s;
+        }
+      }
+    }
+
+    let coords = [];
+    for(let r = 0; r < NUM_RAYS; r++){
+      const b = boundaryByRay[r];
+      if(b){
+        coords.push([b.lon, b.lat]);
+      } else {
+        // Ninguna muestra de este rayo entró en el presupuesto: usamos un punto cerca del origen
+        const bearing = r * (360 / NUM_RAYS);
+        const pt = destPoint(lat, lon, bearing, km * 0.05);
+        coords.push([pt.lon, pt.lat]);
+      }
+    }
+
+    coords = chaikinSmooth(coords, 2);
+    coords.push(coords[0]);
+
+    return {
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Polygon', coordinates: [coords] }
+      }]
+    };
+  }
+
+  async function run(){
+    const direccion = els.direccion.value.trim();
+    const km = parseFloat(els.km.value);
+
+    if(!direccion){ setStatus('Falta la dirección.', 'err'); return; }
+    if(!km || km <= 0){ setStatus('Ingresá una cantidad de km válida.', 'err'); return; }
+    if(km > 600){ setStatus('Por ahora el máximo soportado es 600 km.', 'err'); return; }
+
+    els.go.disabled = true;
+
+    try{
+      setStatus('<span class="radar"></span>Buscando la dirección...');
+      const geo = await geocode(direccion);
+      console.log('Geocodificación OK:', geo);
+
+      setStatus('<span class="radar"></span>Calculando el área alcanzable en auto...');
+      let iso;
+      let esAproximado = false;
+      try{
+        iso = await getIsochrone(geo.lat, geo.lon, km, ORS_API_KEY);
+      }catch(err){
+        if(err.isRangeLimit){
+          setStatus('<span class="radar"></span>Radio grande: estimando por muestreo de rutas (puede tardar unos segundos)...');
+          iso = await getReachablePolygonBySampling(geo.lat, geo.lon, km, ORS_API_KEY, (msg) => setStatus('<span class="radar"></span>' + msg));
+          esAproximado = true;
+        } else {
+          throw err;
+        }
+      }
+      console.log('Área OK. Aproximado:', esAproximado, iso);
+
+      // Limpiar capas previas
+      if(marker) map.removeLayer(marker);
+      if(polygonLayer) map.removeLayer(polygonLayer);
+
+      marker = L.marker([geo.lat, geo.lon]).addTo(map)
+        .bindPopup(geo.label).openPopup();
+
+      polygonLayer = L.geoJSON(iso, {
+        style: {
+          color: '#ffb020',
+          weight: 2,
+          fillColor: '#4fd6c4',
+          fillOpacity: 0.22
+        }
+      }).addTo(map);
+
+      map.fitBounds(polygonLayer.getBounds(), { padding: [30, 30] });
+
+      setStatus(`Área alcanzable a ${km} km en auto desde: ${geo.label}${esAproximado ? ' — estimación aproximada por muestreo de rutas (no es una isócrona exacta)' : ''}`, 'ok');
+    }catch(err){
+      console.error('Error en run():', err);
+      setStatus((err && err.message) ? err.message : 'Ocurrió un error inesperado. Mirá la consola para más detalle.', 'err');
+    }finally{
+      els.go.disabled = false;
+    }
+  }
+
+  els.go.addEventListener('click', run);
+  els.direccion.addEventListener('keydown', e => { if(e.key === 'Enter') run(); });
+  els.km.addEventListener('keydown', e => { if(e.key === 'Enter') run(); });
+</script>
+
+</body>
+</html>
